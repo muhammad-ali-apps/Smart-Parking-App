@@ -1,0 +1,602 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:gap/gap.dart';
+import 'package:get/get.dart';
+
+import '../../app_widgets/alert_box/custom_alert_dialog.dart';
+import '../../app_widgets/custom_appbar/appbar.dart';
+import '../../app_widgets/custom_button.dart';
+import '../../app_widgets/custom_buttons/custom_multipurpose_container.dart';
+import '../../app_widgets/custom_dropdown/custom_dropdown.dart';
+import '../../app_widgets/text_fields/custom_text_field.dart';
+import '../../app_widgets/text_fields/google_places_text_field.dart';
+import '../../controllers/location_controller.dart';
+import '../../models/parking_location_model.dart';
+import '../constants/app_colors.dart';
+import '../constants/app_icons.dart';
+import '../constants/custom_validators.dart';
+import '../constants/text_styles/app_subtitle_text.dart';
+import '../constants/text_styles/medium_text.dart';
+import '../constants/text_styles/semi_bold_text.dart';
+
+class EditLocationScreen extends StatefulWidget {
+  const EditLocationScreen({super.key, required this.location});
+
+  final ParkingLocationModel location;
+
+  @override
+  State<EditLocationScreen> createState() => _EditLocationScreenState();
+}
+
+class _EditLocationScreenState extends State<EditLocationScreen> {
+  late final LocationController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = Get.find<LocationController>();
+    controller.prefillForEdit(widget.location);
+  }
+
+  @override
+  void dispose() {
+    controller.clearAllFields();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const CustomAppBarr(
+        appBarBackGroundColor: Colors.white,
+        title: 'Edit Location',
+      ),
+      body: Form(
+        key: controller.addLocationFormKey,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 16.0, right: 16, bottom: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AppSubtitleText(
+                  text: 'Edit the following details of parking location',
+                  fontSize: 14,
+                ),
+                const SizedBox(height: 20),
+                const SemiBoldText(text: 'Images:', fontSize: 14),
+                const SizedBox(height: 12),
+                _buildImagesSection(),
+                const Gap(20),
+                CustomTextField(
+                  key: controller.locationNameFieldKey,
+                  hintText: 'Location Name',
+                  fieldName: 'Location Name:',
+                  controller: controller.locationNameController,
+                  validator: CustomValidator.locationName,
+                ),
+                spacing(),
+                Obx(
+                  () => CustomDropDown(
+                    hintText: 'Choose type e.g., commercial',
+                    dropDownData: controller.parkingTypes
+                        .map((e) => e.name ?? '')
+                        .where((e) => e.isNotEmpty)
+                        .toList(),
+                    buttonHeading: 'Parking type:',
+                    selectedValueOfDropDown:
+                        controller.selectedParkingType.value,
+                    onChanged: controller.setParkingType,
+                  ),
+                ),
+                spacing(),
+                GooglePlacesTextField(
+                  key: controller.addressFieldKey,
+                  hintText: "Enter location's address",
+                  fieldName: 'Address:',
+                  controller: controller.addressController,
+                  onPlaceSelected: controller.onAddressSelected,
+                  validator: CustomValidator.address,
+                ),
+                spacing(),
+                _buildParkingSpotSection(),
+                spacing(),
+                CustomTextField(
+                  hintText: 'Describe your parking space...',
+                  fieldName: 'Description:',
+                  maxLines: 5,
+                  borderRadius: 20,
+                  controller: controller.descriptionController,
+                ),
+                spacing(),
+                CustomTextField(
+                  key: controller.priceFieldKey,
+                  hintText: '0.00',
+                  fieldName: 'Price/Hour:',
+                  prefixText: '\$',
+                  keyboardType: const TextInputType.numberWithOptions(),
+                  controller: controller.priceController,
+                  validator: CustomValidator.pricePerHour,
+                ),
+                const SizedBox(height: 18),
+                const SemiBoldText(text: 'Features:', fontSize: 14),
+                const SizedBox(height: 8),
+                _buildFeaturesSection(),
+                const SizedBox(height: 18),
+                const SemiBoldText(
+                  text: 'Availability Schedule:',
+                  fontSize: 14,
+                ),
+                const SizedBox(height: 8),
+                _buildScheduleSection(),
+                const SizedBox(height: 24),
+                _buildActionButtons(),
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Images Section ──
+  // Shows existing network images + new local images + add button
+  Widget _buildImagesSection() {
+    return CustomMultipurposeContainer(
+      bgColor: Colors.white,
+      borderRad: 20,
+      needBorder: true,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: SizedBox(
+          height: 93,
+          child: Obx(() {
+            final existingCount = controller.existingNetworkImages.length;
+            final newCount = controller.selectedImages.length;
+            final totalCount = existingCount + newCount + 1; // +1 for add btn
+
+            return ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: totalCount,
+              separatorBuilder: (context, index) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                if (index < existingCount) {
+                  return _buildExistingImageBox(index);
+                } else if (index < existingCount + newCount) {
+                  return _buildNewImageBox(index - existingCount);
+                } else {
+                  return _buildAddButton();
+                }
+              },
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  /// Existing network image with remove button
+  Widget _buildExistingImageBox(int index) {
+    final image = controller.existingNetworkImages[index];
+    return Stack(
+      children: [
+        Container(
+          width: 93,
+          height: 93,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.black12),
+            color: Colors.grey.shade200,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: CachedNetworkImage(
+              imageUrl: image.imagePath ?? '',
+              fit: BoxFit.cover,
+              placeholder: (context, url) => Center(
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primaryColor,
+                ),
+              ),
+              errorWidget: (context, url, error) =>
+                  Icon(Icons.image_not_supported, color: Colors.grey.shade400),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: GestureDetector(
+            onTap: () => controller.removeExistingImage(index),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close, color: Colors.white, size: 16),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// New local image with remove button
+  Widget _buildNewImageBox(int index) {
+    return Stack(
+      children: [
+        Container(
+          width: 93,
+          height: 93,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.black12),
+            color: Colors.grey.shade200,
+            image: DecorationImage(
+              image: FileImage(controller.selectedImages[index]),
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: GestureDetector(
+            onTap: () => controller.deleteImage(index),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close, color: Colors.white, size: 16),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAddButton() {
+    return GestureDetector(
+      onTap: controller.addImages,
+      child: Container(
+        width: 93,
+        height: 93,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: Colors.grey.shade200,
+        ),
+        child: const Center(
+          child: Icon(
+            Icons.add_circle_outline,
+            size: 36,
+            color: Colors.black45,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Features Section ──
+  Widget _buildFeaturesSection() {
+    return CustomMultipurposeContainer(
+      needBorder: true,
+      borderRad: 20,
+      bgColor: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8.0),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: Obx(
+            () => Wrap(
+              spacing: 10,
+              runSpacing: 0,
+              children: controller.parkingFeatures.map((feature) {
+                final id = feature.id;
+                if (id == null) return const SizedBox.shrink();
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: MediaQuery.of(context).size.width * 0.40,
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: controller.selectedFeatureIds.contains(id),
+                            onChanged: (value) {
+                              controller.toggleFeature(id);
+                            },
+                            activeColor: AppColors.secondaryColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          Expanded(
+                            child: MediumText(
+                              text: feature.name ?? '',
+                              fontSize: 14,
+                              maxLines: 2,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Schedule Section ──
+  Widget _buildScheduleSection() {
+    return CustomMultipurposeContainer(
+      needBorder: true,
+      borderRad: 20,
+      bgColor: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Obx(
+          () => Column(
+            children: controller.schedule.entries.map((entry) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 40,
+                      child: MediumText(
+                        text: entry.key,
+                        fontSize: 14,
+                        color: Colors.black,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () =>
+                            controller.selectTime(context, entry.key, 'open'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xfff0f0f0),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Center(
+                            child: Text(
+                              entry.value['open']!,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color:
+                                    controller.isScheduleFieldTouched(
+                                      entry.key,
+                                      'open',
+                                    )
+                                    ? Colors.black
+                                    : Colors.black54,
+                                fontFamily:
+                                    controller.isScheduleFieldTouched(
+                                      entry.key,
+                                      'open',
+                                    )
+                                    ? 'semi-bold'
+                                    : 'medium',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const MediumText(
+                      text: '-',
+                      fontSize: 14,
+                      color: Colors.black,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () =>
+                            controller.selectTime(context, entry.key, 'close'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xfff0f0f0),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Center(
+                            child: Text(
+                              entry.value['close']!,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color:
+                                    controller.isScheduleFieldTouched(
+                                      entry.key,
+                                      'close',
+                                    )
+                                    ? Colors.black
+                                    : Colors.black54,
+                                fontFamily:
+                                    controller.isScheduleFieldTouched(
+                                      entry.key,
+                                      'close',
+                                    )
+                                    ? 'semi-bold'
+                                    : 'medium',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Action Buttons ──
+  Widget _buildActionButtons() {
+    return Column(
+      children: [
+        Obx(
+          () => CustomButton(
+            text: controller.isLoading.value
+                ? 'Saving...'
+                : 'Save Parking Location',
+            onTap: controller.isLoading.value
+                ? null
+                : controller.submitEditLocation,
+          ),
+        ),
+        const SizedBox(height: 12),
+        CustomButton(
+          text: 'Delete Parking Location',
+          buttonColor: Colors.red,
+          onTap: () {
+            showDialog(
+              context: context,
+              builder: (BuildContext context) {
+                return CustomAlertDialog(
+                  horizontalButtons: true,
+                  img: DialogIcons.confirmationIcon,
+                  heading: 'Confirmation',
+                  subHeading:
+                      'Are you sure you want to delete this parking location from Park That?',
+                  firstHorizButtonText: 'No',
+                  firstHorizButtonColor: AppColors.greyColor,
+                  firstHorizButtonTextColor: AppColors.blackColor,
+                  secondHorizButtonText: 'Yes, Delete',
+                  secondHorizButtonTextColor: AppColors.whiteColor,
+                  secondHorizButtonColor: AppColors.errorColor,
+                  secondHorizButtonOnTap: () {
+                    Get.back();
+                    controller.submitDeleteLocation(widget.location.id!);
+                  },
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  // ── Parking Spot Section ──
+  Widget _buildParkingSpotSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SemiBoldText(text: 'Parking Spot:', fontSize: 14),
+        const SizedBox(height: 8),
+        Obx(
+          () => controller.parkingSpots.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: List.generate(
+                      controller.parkingSpots.length,
+                      (index) => Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xfff0f0f0),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            MediumText(
+                              text: controller.parkingSpots[index],
+                              fontSize: 14,
+                              color: Colors.black,
+                            ),
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: () => controller.removeParkingSpot(index),
+                              child: const Icon(
+                                Icons.close,
+                                size: 16,
+                                color: Colors.red,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: CustomTextField(
+                  controller: controller.parkingSpotController,
+                  hintText: 'Enter parking spot',
+                ),
+              ),
+              const SizedBox(width: 12),
+              GestureDetector(
+                onTap: controller.addParkingSpot,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                      color: AppColors.primaryColor,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: MediumText(
+                    text: 'Add',
+                    fontSize: 16,
+                    color: AppColors.primaryColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: MediumText(
+            text: 'e.g. A1, B1',
+            fontSize: 12,
+            color: AppColors.hintTextColor,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget spacing() {
+    return const Gap(20);
+  }
+}

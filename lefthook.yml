@@ -1,0 +1,49 @@
+# Lefthook configuration for Git hooks
+# Install: brew install lefthook && lefthook install
+# Run manually: lefthook run pre-commit
+
+pre-commit:
+  parallel: true
+  commands:
+    analyze:
+      glob: "*.dart"
+      run: flutter analyze --no-fatal-infos
+      
+    format-check:
+      glob: "*.dart"
+      run: dart format --set-exit-if-changed lib/ test/
+      
+    format-fix:
+      glob: "*.dart"
+      run: dart format lib/ test/
+      skip: true  # Enable if you want auto-format on commit
+
+pre-push:
+  parallel: false
+  commands:
+    analyze:
+      run: flutter analyze
+      
+    test:
+      run: flutter test --coverage
+      
+    build-check:
+      run: flutter build apk --debug --flavor staging -t lib/main_staging.dart
+      skip: true  # Enable for strict checks
+
+# Commit message format check
+commit-msg:
+  commands:
+    check-format:
+      run: |
+        if ! grep -qE "^(feat|fix|docs|style|refactor|test|chore|build|ci|perf|revert)(\(.+\))?: .{1,72}" "$1"; then
+          echo "❌ Invalid commit message format!"
+          echo ""
+          echo "Please use conventional commits format:"
+          echo "  <type>(<scope>): <subject>"
+          echo ""
+          echo "Types: feat, fix, docs, style, refactor, test, chore, build, ci, perf, revert"
+          echo "Example: feat(auth): add login with phone number"
+          exit 1
+        fi
+      skip: true  # Enable for strict commit message format
