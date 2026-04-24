@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🅿️ Parking App
 
 A smart parking app built with Flutter using MVVM architecture and GetX state management.
@@ -269,3 +270,7 @@ This project is proprietary. All rights reserved.
 ## 📞 Contact
 
 For questions or support, contact the development team.
+=======
+# Smart-Parking-App
+Smart Parking App built with Flutter using MVVM and GetX. Features include user authentication (email/phone/OTP), nearby parking search, spot booking, QR-based entry, secure payments, booking history, and a modern UI with dark mode support.
+>>>>>>> 24076bc437c2c48663e926e237683110be7f43f9
